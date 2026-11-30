@@ -8,6 +8,11 @@ export interface ServiceCategory {
   accent: "blue" | "cyan" | "orange" | "deep";
   layoutVariant: "wide" | "tall" | "square";
   items: string[];
+  tags?: string[];
+  isActive?: boolean;
+  isFeatured?: boolean;
+  isPinned?: boolean;
+  sortOrder?: number;
 }
 
 export type PortfolioCategory =
@@ -27,6 +32,11 @@ export interface PortfolioItem {
   dimensions: string;
   description: string;
   isRepresentativeSample: boolean;
+  tags?: string[];
+  isActive?: boolean;
+  isFeatured?: boolean;
+  isPinned?: boolean;
+  sortOrder?: number;
 }
 
 export interface PrintingStage {
@@ -52,11 +62,7 @@ export interface CapabilityItem {
   image: string;
 }
 
-export type GalleryCategory =
-  | "All"
-  | "Press Floor"
-  | "Large Format"
-  | "Print & Finishing";
+export type GalleryCategory = string;
 
 export interface GalleryItem {
   id: string;
@@ -66,18 +72,36 @@ export interface GalleryItem {
   caption: string;
   spec?: string;
   aspect?: "wide" | "standard";
+  tags?: string[];
+  isActive?: boolean;
+  isFeatured?: boolean;
+  isPinned?: boolean;
+  sortOrder?: number;
 }
 
-export type QuoteStatus = "New" | "Quoted" | "In Production" | "Completed";
+export interface PaginatedGalleryResponse {
+  items: GalleryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+  nextOffset: number | null;
+}
 
-export interface QuoteRequest {
+export type EnquiryStatus = "New" | "Contacted" | "In Production" | "Completed";
+
+export interface Enquiry {
   id: string;
   customerName: string;
   phone: string;
   service: string;
   details: string;
-  status: QuoteStatus;
+  status: EnquiryStatus;
+  source?: string;
+  isPinned?: boolean;
+  tags?: string[];
   createdAt: string;
+  updatedAt?: string;
   notes?: string;
 }
 
@@ -95,8 +119,28 @@ export interface SiteSettings {
   heroSubtitle: string;
 }
 
+export type AdminRole = "Owner" | "Admin" | "Editor";
+
 export interface AdminUser {
+  id?: string;
   email: string;
   name: string;
-  role: "Admin";
+  role: AdminRole;
+}
+
+export interface AdminAccountSummary {
+  id: string;
+  email: string;
+  name: string;
+  role: AdminRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface PublicBootstrapData {
+  services: ServiceCategory[];
+  portfolio: PortfolioItem[];
+  gallery: GalleryItem[];
+  settings: SiteSettings;
 }

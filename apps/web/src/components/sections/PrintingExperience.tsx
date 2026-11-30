@@ -129,7 +129,7 @@ export function PrintingExperience() {
           <div className="flex items-center gap-2.5">
             <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-[#079BD3]" />
             <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-slate-700 uppercase sm:text-xs sm:tracking-[0.16em]">
-              Press Pipeline · {activeStage.step} / 05 — {activeStage.label}
+              Press Pipeline · {activeStage.step} / 05 - {activeStage.label}
             </span>
           </div>
 
@@ -265,7 +265,7 @@ export function PrintingExperience() {
                       ? "Scroll to advance press"
                       : "Select a stage to inspect"}
                   </span>
-                  <span>01 — 05</span>
+                  <span>01 - 05</span>
                 </div>
                 <div className="grid grid-cols-5 gap-1.5">
                   {PRINTING_STAGES.map((stage, idx) => {

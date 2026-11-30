@@ -18,19 +18,20 @@ import {
 } from "lucide-react";
 import type { AdminUser } from "@/types";
 import { SkyPrintLogo } from "@/components/ui/SkyPrintLogo";
-import { getQuoteRequests } from "@/lib/adminStore";
+import { cmsService } from "@/services/cms.service";
 import { cn } from "@/lib/utils";
 
 interface AdminShellProps {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  toolbar?: React.ReactNode;
   children: React.ReactNode;
 }
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
-  { href: "/admin/quotes", label: "Quote Requests", icon: MessageSquareText },
+  { href: "/admin/enquiries", label: "Orders & Enquiries", icon: MessageSquareText },
   { href: "/admin/services", label: "Services", icon: Layers },
   { href: "/admin/showcase", label: "Showcase", icon: Sparkles },
   { href: "/admin/gallery", label: "Gallery", icon: ImageIcon },
@@ -43,6 +44,7 @@ export function AdminShell({
   title,
   subtitle,
   actions,
+  toolbar,
   children,
 }: AdminShellProps) {
   const pathname = usePathname();
@@ -50,15 +52,13 @@ export function AdminShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<AdminUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [newEnquiriesCount, setNewEnquiriesCount] = useState(0);
 
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-  const newQuotesCount = mounted
-    ? getQuoteRequests().filter((q) => q.status === "New").length
-    : 0;
 
   useEffect(() => {
     let cancelled = false;
@@ -71,6 +71,16 @@ export function AdminShell({
         if (!cancelled) {
           setUser(data.user);
           setAuthChecked(true);
+          cmsService
+            .getEnquiries()
+            .then((enquiries) => {
+              if (!cancelled) {
+                setNewEnquiriesCount(
+                  enquiries.filter((q) => q.status === "New").length
+                );
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {
@@ -151,7 +161,7 @@ export function AdminShell({
                   />
                   <span>{item.label}</span>
                 </span>
-                {item.href === "/admin/quotes" && newQuotesCount > 0 && (
+                {item.href === "/admin/enquiries" && newEnquiriesCount > 0 && (
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
@@ -160,7 +170,7 @@ export function AdminShell({
                         : "bg-brand-accent text-surface-navy"
                     )}
                   >
-                    {newQuotesCount}
+                    {newEnquiriesCount}
                   </span>
                 )}
               </Link>
@@ -171,8 +181,15 @@ export function AdminShell({
 
       <div className="border-t border-border-subtle p-4 space-y-2.5">
         <div className="rounded-lg bg-surface-subtle px-3 py-2.5">
-          <p className="text-xs font-bold text-heading">{user.name}</p>
-          <p className="truncate text-xs text-body/70">{user.email}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-xs font-bold text-heading">
+              {user.name}
+            </p>
+            <span className="shrink-0 rounded bg-brand/12 px-1.5 py-0.5 text-[10px] font-bold text-brand uppercase">
+              {user.role}
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-body/70">{user.email}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -259,21 +276,30 @@ export function AdminShell({
       </AnimatePresence>
 
       {/* Main Content Workspace */}
-      <div className="min-w-0 flex-1">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-          <div className="mb-6 flex flex-col gap-4 border-b border-border-subtle pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="font-display text-2xl font-extrabold tracking-tight text-heading sm:text-3xl">
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="mt-1 text-sm text-body/75">{subtitle}</p>
-              )}
+      <div className="flex min-w-0 flex-1 flex-col lg:h-dvh lg:overflow-hidden">
+        {/* Fixed Header & Filter Toolbar */}
+        <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/95 backdrop-blur-xs">
+          <div className="mx-auto w-full max-w-[1600px] px-4 pt-5 pb-4 sm:px-6 sm:pt-6 lg:px-10">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h1 className="font-display text-2xl font-extrabold tracking-tight text-heading sm:text-3xl">
+                  {title}
+                </h1>
+                {subtitle && (
+                  <p className="mt-1 text-sm text-body/75">{subtitle}</p>
+                )}
+              </div>
+              {actions && <div className="flex flex-wrap gap-2.5">{actions}</div>}
             </div>
-            {actions && <div className="flex flex-wrap gap-2.5">{actions}</div>}
+            {toolbar && <div className="mt-4">{toolbar}</div>}
           </div>
+        </div>
 
-          {children}
+        {/* Scrollable Data Area */}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 sm:py-6 lg:px-10">
+            {children}
+          </div>
         </div>
       </div>
     </div>

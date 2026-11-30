@@ -9,6 +9,39 @@ interface UseFrameSequenceOptions {
   enabled?: boolean;
 }
 
+/**
+ * Module-level image & in-flight request caches prevent duplicate or
+ * aborted frame requests during React StrictMode remounts and route changes.
+ */
+const decodedFrameCache = new Map<string, HTMLImageElement>();
+const inFlightFrameLoads = new Map<string, Promise<HTMLImageElement | null>>();
+
+function loadImageOnce(src: string): Promise<HTMLImageElement | null> {
+  const cached = decodedFrameCache.get(src);
+  if (cached) return Promise.resolve(cached);
+
+  const existing = inFlightFrameLoads.get(src);
+  if (existing) return existing;
+
+  const promise = new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      decodedFrameCache.set(src, img);
+      inFlightFrameLoads.delete(src);
+      resolve(img);
+    };
+    img.onerror = () => {
+      inFlightFrameLoads.delete(src);
+      resolve(null);
+    };
+    img.src = src;
+  });
+
+  inFlightFrameLoads.set(src, promise);
+  return promise;
+}
+
 export function useFrameSequencePreloader({
   totalFrames,
   basePath,
@@ -24,31 +57,36 @@ export function useFrameSequencePreloader({
     if (!enabled || totalFrames <= 0) return;
 
     let cancelled = false;
-    imagesRef.current = new Array(totalFrames).fill(null);
 
     const getSrc = (index: number) => {
       const padded = String(index + 1).padStart(5, "0");
       return `${basePath}/frame-${padded}.${extension}`;
     };
 
-    const loadFrame = (index: number) =>
-      new Promise<void>((resolve) => {
-        if (cancelled) return resolve();
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = () => {
-          if (cancelled) return resolve();
-          imagesRef.current[index] = img;
-          if (index === 0) setFirstFrameReady(true);
-          setLoadedCount((c) => c + 1);
-          resolve();
-        };
-        img.onerror = () => {
-          if (index === 0 && !cancelled) setFailed(true);
-          resolve();
-        };
-        img.src = getSrc(index);
-      });
+    // Hydrate immediately from module cache if frames were already decoded
+    const nextImages: (HTMLImageElement | null)[] = new Array(totalFrames).fill(null);
+    let initialLoaded = 0;
+    for (let i = 0; i < totalFrames; i++) {
+      const cached = decodedFrameCache.get(getSrc(i));
+      if (cached) {
+        nextImages[i] = cached;
+        initialLoaded++;
+      }
+    }
+    imagesRef.current = nextImages;
+
+    const loadFrame = async (index: number) => {
+      if (cancelled || imagesRef.current[index]) return;
+      const img = await loadImageOnce(getSrc(index));
+      if (cancelled) return;
+      if (img) {
+        imagesRef.current[index] = img;
+        if (index === 0) setFirstFrameReady(true);
+        setLoadedCount((c) => Math.min(totalFrames, c + 1));
+      } else if (index === 0) {
+        setFailed(true);
+      }
+    };
 
     // Prioritize first frame + key keyframes (0, 25%, 50%, 75%, 100%)
     const priorityIndices = Array.from(
@@ -68,6 +106,11 @@ export function useFrameSequencePreloader({
     );
 
     (async () => {
+      await Promise.resolve();
+      if (initialLoaded > 0 && !cancelled) {
+        setLoadedCount(initialLoaded);
+        if (nextImages[0]) setFirstFrameReady(true);
+      }
       await Promise.all(priorityIndices.map(loadFrame));
       const batchSize = 6;
       for (let i = 0; i < remainingIndices.length; i += batchSize) {

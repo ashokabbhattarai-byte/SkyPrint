@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Enquiry {
+  id           String   @id @default(cuid())
+  customerName String
+  phone        String
+  service      String
+  details      String
+  status       String   @default("New")
+  source       String   @default("website")
+  isPinned     Boolean  @default(false)
+  tags         String[] @default([])
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([isPinned, status, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+}
+
+model ServiceCategory {
+  id            String   @id
+  number        String
+  title         String
+  tagline       String
+  description   String
+  image         String
+  accent        String
+  layoutVariant String
+  items         String[]
+  tags          String[] @default([])
+  isActive      Boolean  @default(true)
+  isFeatured    Boolean  @default(false)
+  isPinned      Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@index([isActive, isPinned, sortOrder])
+  @@index([isActive, isFeatured, sortOrder])
+}
+
+model PortfolioItem {
+  id                     String   @id
+  title                  String
+  category               String
+  image                  String
+  finishSpec             String
+  dimensions             String
+  description            String
+  tags                   String[] @default([])
+  isRepresentativeSample Boolean  @default(true)
+  isActive               Boolean  @default(true)
+  isFeatured             Boolean  @default(false)
+  isPinned               Boolean  @default(false)
+  sortOrder              Int      @default(0)
+  updatedAt              DateTime @updatedAt
+
+  @@index([isActive, isPinned, sortOrder])
+  @@index([isActive, category, sortOrder])
+}
+
+model GalleryItem {
+  id         String   @id
+  title      String
+  category   String
+  image      String
+  caption    String
+  spec       String?
+  aspect     String?  @default("standard")
+  tags       String[] @default([])
+  isActive   Boolean  @default(true)
+  isFeatured Boolean  @default(false)
+  isPinned   Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive, isPinned, sortOrder])
+  @@index([isActive, category, sortOrder])
+}
+
+model SiteSettings {
+  id              Int      @id @default(1)
+  companyName     String
+  shortName       String
+  tagline         String
+  phone           String
+  mobilePrimary   String
+  mobileSecondary String
+  email           String
+  fullAddress     String
+  googleMapsUrl   String
+  heroTitle       String
+  heroSubtitle    String
+  updatedAt       DateTime @updatedAt
+}
+
+model AdminAccount {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  role         String    @default("Editor")
+  passwordHash String
+  passwordSalt String
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([isActive, role])
+}

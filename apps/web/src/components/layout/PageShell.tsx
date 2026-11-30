@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { SmoothScroll } from "@/components/animations/SmoothScroll";
 import { InkSpray } from "@/components/animations/InkSpray";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { QuoteModal } from "@/components/ui/QuoteModal";
 import { MessageAlertPopup } from "@/components/ui/MessageAlertPopup";
+
+// Split EnquiryModal from initial paint — loaded client-side only on demand.
+const EnquiryModal = dynamic(
+  () =>
+    import("@/components/ui/EnquiryModal").then((m) => m.EnquiryModal),
+  { ssr: false }
+);
 
 interface PageShellProps {
   children: (openQuoteFor: (service?: string) => void) => React.ReactNode;
@@ -16,10 +23,14 @@ export function PageShell({ children }: PageShellProps) {
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteService, setQuoteService] = useState("Printing Works");
 
-  const openQuoteFor = (service?: string) => {
+  const openQuoteFor = useCallback((service?: string) => {
     if (service) setQuoteService(service);
     setQuoteOpen(true);
-  };
+  }, []);
+
+  const closeQuote = useCallback(() => {
+    setQuoteOpen(false);
+  }, []);
 
   return (
     <SmoothScroll>
@@ -36,11 +47,11 @@ export function PageShell({ children }: PageShellProps) {
         </main>
         <Footer />
         <MessageAlertPopup onSendMessage={() => openQuoteFor("Printing Works")} />
-        <QuoteModal
+        <EnquiryModal
           key={quoteService}
           open={quoteOpen}
           initialService={quoteService}
-          onClose={() => setQuoteOpen(false)}
+          onClose={closeQuote}
         />
       </div>
     </SmoothScroll>

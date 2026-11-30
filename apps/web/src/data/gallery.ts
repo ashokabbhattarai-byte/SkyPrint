@@ -2,6 +2,10 @@ import type { GalleryCategory, GalleryItem } from "@/types";
 
 export const GALLERY_CATEGORIES: GalleryCategory[] = [
   "All",
+  "Major Projects",
+  "Events & Festivals",
+  "Client Work",
+  "Studio & Team",
   "Press Floor",
   "Large Format",
   "Print & Finishing",

@@ -3,25 +3,27 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from "@nestjs/common";
-import { IsIn, IsOptional, IsString, MinLength } from "class-validator";
+import { IsArray, IsBoolean, IsIn, IsOptional, IsString, MinLength } from "class-validator";
 import type {
+  EnquiryStatus,
   GalleryItem,
   PortfolioItem,
-  QuoteRequest,
-  QuoteStatus,
   ServiceCategory,
   SiteSettings,
 } from "@skyprint/shared";
 import { AdminAuthGuard } from "../auth/admin-auth.guard";
-import { JsonStoreService } from "../store/json-store.service";
+import { Roles, RolesGuard } from "../auth/roles.guard";
+import { CmsService } from "./cms.service";
 
-class CreateQuoteDto {
+class CreateEnquiryDto {
   @IsString()
   @MinLength(1)
   customerName!: string;
@@ -36,111 +38,141 @@ class CreateQuoteDto {
 
   @IsString()
   details!: string;
+
+  @IsOptional()
+  @IsString()
+  source?: string;
 }
 
-class UpdateQuoteDto {
+class UpdateEnquiryDto {
   @IsOptional()
-  @IsIn(["New", "Quoted", "In Production", "Completed"])
-  status?: QuoteStatus;
+  @IsIn(["New", "Contacted", "In Production", "Completed"])
+  status?: EnquiryStatus;
 
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPinned?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tags?: string[];
 }
 
 @Controller()
 export class CmsController {
-  constructor(private readonly store: JsonStoreService) {}
+  constructor(private readonly cms: CmsService) {}
 
   @Get("health")
   health() {
-    return { status: "ok", service: "skyprint-api" };
+    return this.cms.health();
   }
 
-  /* ---------------- Quotes ---------------- */
-  @Get("quotes")
+  /* ---------------- Aggregated Public Bootstrap ---------------- */
+  @Get("public/home")
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  getPublicBootstrap() {
+    return this.cms.getPublicBootstrap();
+  }
+
+  /* ---------------- Orders & Enquiries ---------------- */
+  @Get("enquiries")
   @UseGuards(AdminAuthGuard)
-  getQuotes() {
-    return this.store.read<QuoteRequest[]>("quotes.json", []);
+  getEnquiries() {
+    return this.cms.getEnquiries();
   }
 
-  @Post("quotes")
-  createQuote(@Body() dto: CreateQuoteDto) {
-    const items = this.store.read<QuoteRequest[]>("quotes.json", []);
-    const created: QuoteRequest = {
-      id: `q-${Date.now().toString().slice(-6)}`,
-      customerName: dto.customerName,
-      phone: dto.phone,
-      service: dto.service,
-      details: dto.details,
-      status: "New",
-      createdAt: new Date().toISOString(),
-    };
-    this.store.write("quotes.json", [created, ...items]);
-    return created;
+  @Post("enquiries")
+  createEnquiry(@Body() dto: CreateEnquiryDto) {
+    return this.cms.createEnquiry(dto);
   }
 
-  @Patch("quotes/:id")
+  @Patch("enquiries/:id")
   @UseGuards(AdminAuthGuard)
-  updateQuote(@Param("id") id: string, @Body() dto: UpdateQuoteDto) {
-    const items = this.store.read<QuoteRequest[]>("quotes.json", []);
-    const next = items.map((q) => (q.id === id ? { ...q, ...dto } : q));
-    return this.store.write("quotes.json", next);
+  updateEnquiry(@Param("id") id: string, @Body() dto: UpdateEnquiryDto) {
+    return this.cms.updateEnquiry(id, dto);
   }
 
-  @Delete("quotes/:id")
+  @Delete("enquiries/:id")
   @UseGuards(AdminAuthGuard)
-  deleteQuote(@Param("id") id: string) {
-    const items = this.store.read<QuoteRequest[]>("quotes.json", []);
-    const next = items.filter((q) => q.id !== id);
-    return this.store.write("quotes.json", next);
+  deleteEnquiry(@Param("id") id: string) {
+    return this.cms.deleteEnquiry(id);
   }
 
   /* ---------------- Services ---------------- */
   @Get("services")
-  getServices() {
-    return this.store.read<ServiceCategory[]>("services.json", []);
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  getServices(@Query("activeOnly") activeOnly?: string) {
+    return this.cms.getServices(activeOnly === "true");
   }
 
   @Put("services")
   @UseGuards(AdminAuthGuard)
   saveServices(@Body() items: ServiceCategory[]) {
-    return this.store.write("services.json", items);
+    return this.cms.saveServices(items);
   }
 
   /* ---------------- Portfolio / Showcase ---------------- */
   @Get("portfolio")
-  getPortfolio() {
-    return this.store.read<PortfolioItem[]>("portfolio.json", []);
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  getPortfolio(@Query("activeOnly") activeOnly?: string) {
+    return this.cms.getPortfolio(activeOnly === "true");
   }
 
   @Put("portfolio")
   @UseGuards(AdminAuthGuard)
   savePortfolio(@Body() items: PortfolioItem[]) {
-    return this.store.write("portfolio.json", items);
+    return this.cms.savePortfolio(items);
   }
 
   /* ---------------- Gallery ---------------- */
   @Get("gallery")
-  getGallery() {
-    return this.store.read<GalleryItem[]>("gallery.json", []);
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  getGallery(@Query("activeOnly") activeOnly?: string) {
+    return this.cms.getGallery(activeOnly === "true");
+  }
+
+  @Get("gallery/paginated")
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  getGalleryPaginated(
+    @Query("activeOnly") activeOnly?: string,
+    @Query("category") category?: string,
+    @Query("search") search?: string,
+    @Query("limit") limit?: string,
+    @Query("offset") offset?: string
+  ) {
+    const parsedLimit = limit ? Number.parseInt(limit, 10) : 50;
+    const parsedOffset = offset ? Number.parseInt(offset, 10) : 0;
+    return this.cms.getGalleryPaginated({
+      activeOnly: activeOnly === "true",
+      category,
+      search,
+      limit: Number.isFinite(parsedLimit) ? parsedLimit : 50,
+      offset: Number.isFinite(parsedOffset) ? parsedOffset : 0,
+    });
   }
 
   @Put("gallery")
   @UseGuards(AdminAuthGuard)
   saveGallery(@Body() items: GalleryItem[]) {
-    return this.store.write("gallery.json", items);
+    return this.cms.saveGallery(items);
   }
 
   /* ---------------- Site Settings ---------------- */
   @Get("settings")
+  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
   getSettings() {
-    return this.store.read<Partial<SiteSettings>>("settings.json", {});
+    return this.cms.getSettings();
   }
 
   @Put("settings")
-  @UseGuards(AdminAuthGuard)
+  @UseGuards(AdminAuthGuard, RolesGuard)
+  @Roles("Owner", "Admin")
   saveSettings(@Body() settings: SiteSettings) {
-    return this.store.write("settings.json", settings);
+    return this.cms.saveSettings(settings);
   }
 }

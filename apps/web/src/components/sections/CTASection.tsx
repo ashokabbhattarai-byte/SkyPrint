@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ArrowUpRight, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { COMPANY_INFO } from "@/data/company";
 import { Reveal, useInView } from "@/components/animations/Reveal";
+import { usePublicSettingsQuery } from "@/hooks/queries/usePublicData";
 import { buildWhatsAppUrl } from "@/lib/utils";
 
 interface CTASectionProps {
@@ -49,6 +50,12 @@ function useScrollInkVar() {
 export function CTASection({ onRequestQuote }: CTASectionProps) {
   const cardRef = useScrollInkVar();
   const stripeRef = useInView<HTMLDivElement>();
+  const { data: settings } = usePublicSettingsQuery();
+
+  const phone = settings?.phone ?? COMPANY_INFO.phone;
+  const mobilePrimary = settings?.mobilePrimary ?? COMPANY_INFO.mobilePrimary;
+  const email = settings?.email ?? COMPANY_INFO.email;
+  const fullAddress = settings?.fullAddress ?? COMPANY_INFO.fullAddress;
 
   return (
     <section className="relative z-10 border-t border-border-subtle bg-surface-subtle py-14 sm:py-20 lg:py-24">
@@ -92,24 +99,24 @@ export function CTASection({ onRequestQuote }: CTASectionProps) {
               <ul className="mt-7 grid gap-3 text-sm sm:grid-cols-2">
                 <li>
                   <a
-                    href={`tel:${COMPANY_INFO.phone}`}
+                    href={`tel:${phone}`}
                     className="group inline-flex items-center gap-2.5 font-semibold text-white"
                   >
                     <span className="grid h-8 w-8 place-items-center rounded-md bg-white/10 transition-colors group-hover:bg-[#F7941D]">
                       <Phone className="h-4 w-4" />
                     </span>
-                    {COMPANY_INFO.phone} · {COMPANY_INFO.mobilePrimary}
+                    {phone} · {mobilePrimary}
                   </a>
                 </li>
                 <li>
                   <a
-                    href={`mailto:${COMPANY_INFO.email}`}
+                    href={`mailto:${email}`}
                     className="group inline-flex min-w-0 items-center gap-2.5 font-semibold text-white"
                   >
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-white/10 transition-colors group-hover:bg-[#F7941D]">
                       <Mail className="h-4 w-4" />
                     </span>
-                    <span className="truncate">{COMPANY_INFO.email}</span>
+                    <span className="truncate">{email}</span>
                   </a>
                 </li>
                 <li className="sm:col-span-2">
@@ -117,7 +124,7 @@ export function CTASection({ onRequestQuote }: CTASectionProps) {
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-white/10">
                       <MapPin className="h-4 w-4 text-[#F7941D]" />
                     </span>
-                    {COMPANY_INFO.fullAddress}
+                    {fullAddress}
                   </span>
                 </li>
               </ul>
@@ -129,7 +136,7 @@ export function CTASection({ onRequestQuote }: CTASectionProps) {
                 onClick={onRequestQuote}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#067EAF] px-6 py-4 text-sm font-semibold text-white shadow-lg shadow-black/25 transition-colors hover:bg-[#078FCB] lg:w-auto lg:min-w-[260px]"
               >
-                <span>Request a Quote</span>
+                <span>Send Order / Enquiry</span>
                 <ArrowUpRight className="h-4 w-4 text-[#F7941D]" />
               </button>
 

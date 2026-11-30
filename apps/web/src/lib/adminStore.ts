@@ -1,8 +1,8 @@
 import type {
+  Enquiry,
+  EnquiryStatus,
   GalleryItem,
   PortfolioItem,
-  QuoteRequest,
-  QuoteStatus,
   ServiceCategory,
   SiteSettings,
 } from "@/types";
@@ -19,7 +19,7 @@ const KEYS = {
   settings: "skyprint_admin_settings_v1",
 } as const;
 
-const DEFAULT_QUOTES: QuoteRequest[] = [
+const DEFAULT_QUOTES: Enquiry[] = [
   {
     id: "q-1001",
     customerName: "Everest Mart Birtamode",
@@ -36,7 +36,7 @@ const DEFAULT_QUOTES: QuoteRequest[] = [
     phone: "9842677889",
     service: "Printing Works",
     details: "2,000 Visiting Cards (350 GSM Matte) + 500 A4 Letterheads.",
-    status: "Quoted",
+    status: "Contacted",
     createdAt: "2026-11-27T14:40:00Z",
     notes: "Sent quotation on WhatsApp.",
   },
@@ -87,15 +87,15 @@ function writeStore<T>(key: string, value: T): void {
 }
 
 /* ---------------- Quote Requests ---------------- */
-export function getQuoteRequests(): QuoteRequest[] {
-  return readStore<QuoteRequest[]>(KEYS.quotes, DEFAULT_QUOTES);
+export function getQuoteRequests(): Enquiry[] {
+  return readStore<Enquiry[]>(KEYS.quotes, DEFAULT_QUOTES);
 }
 
 export function addQuoteRequest(
-  input: Omit<QuoteRequest, "id" | "status" | "createdAt">
-): QuoteRequest {
+  input: Omit<Enquiry, "id" | "status" | "createdAt">
+): Enquiry {
   const items = getQuoteRequests();
-  const created: QuoteRequest = {
+  const created: Enquiry = {
     ...input,
     id: `q-${Date.now().toString().slice(-6)}`,
     status: "New",
@@ -107,8 +107,8 @@ export function addQuoteRequest(
 
 export function updateQuoteRequest(
   id: string,
-  patch: Partial<Pick<QuoteRequest, "status" | "notes">>
-): QuoteRequest[] {
+  patch: Partial<Pick<Enquiry, "status" | "notes">>
+): Enquiry[] {
   const updated = getQuoteRequests().map((q) =>
     q.id === id ? { ...q, ...patch } : q
   );
@@ -116,7 +116,7 @@ export function updateQuoteRequest(
   return updated;
 }
 
-export function deleteQuoteRequest(id: string): QuoteRequest[] {
+export function deleteQuoteRequest(id: string): Enquiry[] {
   const next = getQuoteRequests().filter((q) => q.id !== id);
   writeStore(KEYS.quotes, next);
   return next;
@@ -162,9 +162,9 @@ export function saveSiteSettings(settings: SiteSettings): SiteSettings {
   return settings;
 }
 
-export const QUOTE_STATUSES: QuoteStatus[] = [
+export const QUOTE_STATUSES: EnquiryStatus[] = [
   "New",
-  "Quoted",
+  "Contacted",
   "In Production",
   "Completed",
 ];

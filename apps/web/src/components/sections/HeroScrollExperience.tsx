@@ -13,9 +13,12 @@ import {
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { cn } from "@/lib/utils";
 
+import type { SiteSettings } from "@/types";
+
 interface HeroScrollExperienceProps {
-  /** Opens the message/quote modal, optionally preselecting a service title. */
+  /** Opens the message/enquiry modal, optionally preselecting a service title. */
   onRequestQuote: (service?: string) => void;
+  settings?: SiteSettings;
 }
 
 const POPOUTS = [
@@ -65,7 +68,10 @@ const SMOOTHING_MS = 90;
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t) * (1 - t);
 
-export function HeroScrollExperience({ onRequestQuote }: HeroScrollExperienceProps) {
+export function HeroScrollExperience({
+  onRequestQuote,
+  settings,
+}: HeroScrollExperienceProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const frameCtl = useRef<FrameSequenceController | null>(null);
   const videoStageRef = useRef<HTMLDivElement | null>(null);
@@ -321,12 +327,18 @@ export function HeroScrollExperience({ onRequestQuote }: HeroScrollExperiencePro
             </div>
 
             <h1 className="font-display text-[2.6rem] leading-[1.04] font-extrabold tracking-[-0.035em] text-white sm:text-6xl lg:text-7xl">
-              Turning Ideas Into <span className="text-[#36B9D8]">Impressions.</span>
+              {settings?.heroTitle ? (
+                settings.heroTitle
+              ) : (
+                <>
+                  Turning Ideas Into <span className="text-[#36B9D8]">Impressions.</span>
+                </>
+              )}
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
-              Flex banners, visiting cards, LED signboards, packaging and custom gifts:
-              designed, printed and finished under one roof.
+              {settings?.heroSubtitle ??
+                "Flex banners, visiting cards, LED signboards, packaging and custom gifts: designed, printed and finished under one roof."}
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -339,7 +351,7 @@ export function HeroScrollExperience({ onRequestQuote }: HeroScrollExperiencePro
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <a
-                href={COMPANY_INFO.googleMapsUrl}
+                href={settings?.googleMapsUrl ?? COMPANY_INFO.googleMapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 tabIndex={inHero ? 0 : -1}
@@ -354,7 +366,7 @@ export function HeroScrollExperience({ onRequestQuote }: HeroScrollExperiencePro
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-accent" />
               <span>
                 <strong className="font-semibold text-white">Visit Us:</strong>{" "}
-                {COMPANY_INFO.fullAddress}
+                {settings?.fullAddress ?? COMPANY_INFO.fullAddress}
               </span>
             </div>
           </div>

@@ -65,7 +65,7 @@ export function TopServicesPreview({
               eyebrow="Top Services"
               title="Core Printing & Advertising Solutions."
               accentWord="Solutions."
-              description="Select a production department to inspect deliverables, finishes, and request a custom print quote."
+              description="Select a service to inspect deliverables, finishes, and send an online order or enquiry."
             />
 
             <ActionButton
@@ -83,7 +83,7 @@ export function TopServicesPreview({
           {/* Mobile Department Pill Tabs (< lg) */}
           <div
             role="tablist"
-            aria-label="Core service departments"
+            aria-label="Core services"
             className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:hidden"
           >
             {sourceServices.map((service, idx) => {
@@ -122,7 +122,7 @@ export function TopServicesPreview({
               {/* Left Column: Desktop Tactile Department Index */}
               <div
                 role="tablist"
-                aria-label="Core service departments"
+                aria-label="Core services"
                 className="hidden flex-col justify-between gap-3 lg:col-span-5 lg:flex"
               >
                 {sourceServices.map((service, idx) => {
@@ -260,7 +260,7 @@ export function TopServicesPreview({
                           fullWidthOnMobile
                           rightIcon={<ArrowUpRight className="h-4 w-4 text-brand-accent" />}
                         >
-                          Request {activeService.title} Quote
+                          Order / Enquire: {activeService.title}
                         </ActionButton>
 
                         <Link
@@ -288,7 +288,7 @@ export function TopServicesPreview({
               eyebrow="Selected Showcase"
               title="Print That Speaks for Itself."
               accentWord="Itself."
-              description="Representative print proofs and signage installations produced across our Birtamode departments."
+              description="Representative print proofs and signage installations produced across our Birtamode studio."
             />
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
@@ -409,7 +409,7 @@ export function TopServicesPreview({
                             onClick={() => onSelectService(item.title)}
                             className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-brand-action hover:text-heading sm:min-h-[36px]"
                           >
-                            <span>Quote Similar</span>
+                            <span>Order Similar</span>
                             <ArrowUpRight className="h-3.5 w-3.5 text-brand-accent" />
                           </button>
                           <Link

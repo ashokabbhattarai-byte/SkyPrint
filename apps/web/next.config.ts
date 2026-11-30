@@ -10,6 +10,16 @@ const nextConfig: NextConfig = {
     "*.ngrok.app",
     "*.ngrok.io",
   ],
+  async rewrites() {
+    const apiBase =
+      process.env.API_INTERNAL_URL || "http://localhost:5000/api";
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${apiBase}/:path*`,
+      },
+    ];
+  },
   // public/ files are served with max-age=0 by default, so every visit
   // re-requests all ~240 hero frames. Let browsers keep them for a week.
   async headers() {
@@ -19,7 +29,17 @@ const nextConfig: NextConfig = {
         value: "public, max-age=604800, stale-while-revalidate=86400",
       },
     ];
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      {
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=()",
+      },
+    ];
     return [
+      { source: "/(.*)", headers: securityHeaders },
       { source: "/sequences/:path*", headers: cache },
       { source: "/images/:path*", headers: cache },
     ];

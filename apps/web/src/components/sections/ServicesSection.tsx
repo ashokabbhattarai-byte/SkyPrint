@@ -4,11 +4,13 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { SERVICES } from "@/data/services";
+import type { ServiceCategory } from "@/types";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { cn } from "@/lib/utils";
 
 interface ServicesSectionProps {
   onSelectService: (serviceTitle: string) => void;
+  services?: ServiceCategory[];
 }
 
 const COL_SPAN_BY_INDEX = [
@@ -21,7 +23,10 @@ const COL_SPAN_BY_INDEX = [
   "lg:col-span-6",
 ];
 
-export function ServicesSection({ onSelectService }: ServicesSectionProps) {
+export function ServicesSection({
+  onSelectService,
+  services = SERVICES,
+}: ServicesSectionProps) {
   return (
     <section
       id="services"
@@ -30,10 +35,10 @@ export function ServicesSection({ onSelectService }: ServicesSectionProps) {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
-            eyebrow="Our 7 Core Disciplines"
+            eyebrow="Our Core Services"
             title="Everything You Need. All Under One Roof."
             accentWord="One Roof."
-            description="Seven specialized production departments covering commercial paper print, wide-format flex, architectural signboards, design, finishing, custom gifts, and retail packaging."
+            description="Complete list of printing and advertising services covering commercial paper print, wide-format flex, architectural signboards, design, finishing, custom gifts, and retail packaging."
           />
 
           <button
@@ -48,7 +53,7 @@ export function ServicesSection({ onSelectService }: ServicesSectionProps) {
 
         {/* Consistent white service cards per design.md 4.3 */}
         <div className="mt-14 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
-          {SERVICES.map((service, index) => (
+          {services.map((service, index) => (
             <motion.article
               id={service.id}
               key={service.id}

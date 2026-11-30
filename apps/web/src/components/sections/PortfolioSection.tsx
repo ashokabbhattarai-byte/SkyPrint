@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 interface PortfolioSectionProps {
   onRequestSimilar: (title: string) => void;
+  items?: PortfolioItem[];
 }
 
 const CATEGORIES: PortfolioCategory[] = [
@@ -22,14 +23,17 @@ const CATEGORIES: PortfolioCategory[] = [
   "Promotional",
 ];
 
-export function PortfolioSection({ onRequestSimilar }: PortfolioSectionProps) {
+export function PortfolioSection({
+  onRequestSimilar,
+  items = PORTFOLIO_ITEMS,
+}: PortfolioSectionProps) {
   const [activeCategory, setActiveCategory] = useState<PortfolioCategory>("All");
   const [selectedItem, setSelectedItem] = useState<PortfolioItem | null>(null);
 
   const filtered =
     activeCategory === "All"
-      ? PORTFOLIO_ITEMS
-      : PORTFOLIO_ITEMS.filter((item) => item.category === activeCategory);
+      ? items
+      : items.filter((item) => item.category === activeCategory);
 
   return (
     <section id="our-work" className="relative bg-white py-20 text-[#202B36] sm:py-28">

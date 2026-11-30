@@ -16,7 +16,7 @@ export interface AuthenticatedRequest extends Request {
 export class AdminAuthGuard implements CanActivate {
   constructor(private readonly authService: AuthService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authHeader = req.headers.authorization;
     const bearerToken = authHeader?.startsWith("Bearer ")
@@ -24,12 +24,19 @@ export class AdminAuthGuard implements CanActivate {
       : undefined;
     const cookieToken = req.cookies?.[ADMIN_COOKIE_NAME] as string | undefined;
 
-    const user = this.authService.verifyToken(bearerToken || cookieToken);
-    if (!user) {
+    const tokenUser = this.authService.verifyToken(bearerToken || cookieToken);
+    if (!tokenUser) {
       throw new UnauthorizedException("Admin authentication required.");
     }
 
-    req.user = user;
+    const liveUser = await this.authService.resolveActiveUser(tokenUser);
+    if (!liveUser) {
+      throw new UnauthorizedException(
+        "Session is invalid or account has been disabled."
+      );
+    }
+
+    req.user = liveUser;
     return true;
   }
 }

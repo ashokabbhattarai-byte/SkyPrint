@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Mail, MapPin, Menu, MessageCircle, Phone, X } from "lucide-react";
 import { COMPANY_INFO, NAV_LINKS } from "@/data/company";
 import { SkyPrintLogo } from "@/components/ui/SkyPrintLogo";
+import { usePublicSettingsQuery } from "@/hooks/queries/usePublicData";
 import { buildWhatsAppUrl, cn } from "@/lib/utils";
 
 interface NavbarProps {
@@ -17,6 +18,11 @@ export function Navbar({ onOpenQuote }: NavbarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const { data: settings } = usePublicSettingsQuery();
+
+  const phone = settings?.phone ?? COMPANY_INFO.phone;
+  const mobilePrimary = settings?.mobilePrimary ?? COMPANY_INFO.mobilePrimary;
+  const email = settings?.email ?? COMPANY_INFO.email;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -54,20 +60,20 @@ export function Navbar({ onOpenQuote }: NavbarProps) {
           </span>
           <div className="flex items-center gap-5">
             <a
-              href={`tel:${COMPANY_INFO.phone}`}
+              href={`tel:${phone}`}
               className="inline-flex items-center gap-1.5 transition-colors hover:text-brand"
             >
               <Phone className="h-3.5 w-3.5 text-brand" />
               <span>
-                {COMPANY_INFO.phone} / {COMPANY_INFO.mobilePrimary}
+                {phone} / {mobilePrimary}
               </span>
             </a>
             <a
-              href={`mailto:${COMPANY_INFO.email}`}
+              href={`mailto:${email}`}
               className="inline-flex items-center gap-1.5 transition-colors hover:text-brand"
             >
               <Mail className="h-3.5 w-3.5 text-brand" />
-              <span>{COMPANY_INFO.email}</span>
+              <span>{email}</span>
             </a>
           </div>
         </div>
@@ -138,7 +144,7 @@ export function Navbar({ onOpenQuote }: NavbarProps) {
             onClick={() => onOpenQuote?.()}
             className="inline-flex items-center gap-1.5 rounded-md bg-[#067EAF] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#153B60]"
           >
-            <span>Get a Quote</span>
+            <span>Send Enquiry</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -194,7 +200,7 @@ export function Navbar({ onOpenQuote }: NavbarProps) {
                   }}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#067EAF] px-4 py-2.5 text-sm font-semibold text-white"
                 >
-                  <span>Get a Quote</span>
+                  <span>Send Enquiry</span>
                   <ArrowUpRight className="h-4 w-4" />
                 </button>
               </div>

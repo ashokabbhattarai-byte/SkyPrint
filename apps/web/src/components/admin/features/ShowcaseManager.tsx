@@ -1,0 +1,353 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Pin,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import type { PortfolioItem } from "@/types";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminAlert } from "@/components/admin/ui/AdminAlert";
+import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { AdminSkeleton } from "@/components/admin/ui/AdminSkeleton";
+import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
+import {
+  useAdminPortfolioQuery,
+  useSavePortfolioMutation,
+} from "@/hooks/queries/useAdminData";
+import { useDebounce } from "use-debounce";
+import { cn } from "@/lib/utils";
+
+type ShowcaseFilter = "All" | string;
+
+export function ShowcaseManager() {
+  const {
+    data: items = [],
+    isLoading: loading,
+    error: queryError,
+  } = useAdminPortfolioQuery();
+  const saveMutation = useSavePortfolioMutation();
+
+  const [filter, setFilter] = useState<ShowcaseFilter>("All");
+  const [query, setQuery] = useState("");
+  const [debouncedQuery] = useDebounce(query, 250);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PortfolioItem | null>(null);
+  const [savedMsg, setSavedMsg] = useState("");
+  const [actionError, setActionError] = useState("");
+
+  const error =
+    actionError || (queryError instanceof Error ? queryError.message : "");
+
+  const filtered = items.filter((item) => {
+    const active = item.isActive !== false;
+    if (filter === "Hidden" && active) return false;
+    if (filter === "Pinned" && !item.isPinned) return false;
+    if (
+      filter !== "All" &&
+      filter !== "Hidden" &&
+      filter !== "Pinned" &&
+      item.category !== filter
+    ) {
+      return false;
+    }
+    const text =
+      `${item.title} ${item.category} ${item.finishSpec} ${item.dimensions} ${item.description} ${(item.tags ?? []).join(" ")}`.toLowerCase();
+    return (
+      !debouncedQuery.trim() ||
+      text.includes(debouncedQuery.trim().toLowerCase())
+    );
+  });
+
+  const activeCategories = useMemo(
+    () => Array.from(new Set(items.map((i) => i.category).filter(Boolean))),
+    [items]
+  );
+
+  const filterOptions: { value: ShowcaseFilter; label: string; count: number }[] = [
+    { value: "All", label: "All", count: items.length },
+    ...activeCategories.map((c) => ({
+      value: c,
+      label: c,
+      count: items.filter((i) => i.category === c).length,
+    })),
+    {
+      value: "Pinned",
+      label: "Pinned",
+      count: items.filter((i) => i.isPinned).length,
+    },
+    ...(items.some((i) => i.isActive === false)
+      ? [
+        {
+          value: "Hidden" as const,
+          label: "Hidden",
+          count: items.filter((i) => i.isActive === false).length,
+        },
+      ]
+      : []),
+  ];
+
+  const persistList = async (next: PortfolioItem[], msg: string) => {
+    setActionError("");
+    setSavedMsg("");
+    const ordered = next.map((item, idx) => ({ ...item, sortOrder: idx }));
+    try {
+      await saveMutation.mutateAsync(ordered);
+      setSavedMsg(msg);
+      toast.success(msg);
+    } catch (err: unknown) {
+      const errMsg =
+        err instanceof Error ? err.message : "Failed to save changes.";
+      setActionError(errMsg);
+      toast.error(errMsg);
+    }
+  };
+
+  const handleReorder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const fromIdx = items.findIndex((i) => i.id === fromId);
+    const toIdx = items.findIndex((i) => i.id === toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const next = [...items];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    void persistList(next, "Showcase order updated.");
+  };
+
+  const handleStepMove = (id: string, delta: -1 | 1) => {
+    const idx = items.findIndex((i) => i.id === id);
+    const target = idx + delta;
+    if (idx === -1 || target < 0 || target >= items.length) return;
+    handleReorder(id, items[target].id);
+  };
+
+  return (
+    <AdminShell
+      title="Showcase & Proofs"
+      subtitle="Hover cards for full specs, drag to reorder, filter by category, or pin top proofs."
+      actions={
+        <Link
+          href="/admin/showcase/new"
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-md bg-brand-action px-4 py-2 text-sm font-semibold text-white hover:bg-brand-secondary"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Proof</span>
+        </Link>
+      }
+      toolbar={
+        <div className="space-y-3">
+          <AdminAlert variant="error" message={error} />
+          <AdminAlert variant="success" message={savedMsg} />
+          <AdminFilterBar
+            options={filterOptions}
+            activeValue={filter}
+            onSelect={setFilter}
+            searchValue={query}
+            onSearchChange={setQuery}
+            searchPlaceholder="Search proofs, finish, tags..."
+          />
+        </div>
+      }
+    >
+      {loading ? (
+        <AdminSkeleton variant="grid" count={3} />
+      ) : filtered.length === 0 ? (
+        <div className="rounded-xl border border-border-subtle bg-surface p-10 text-center text-sm text-body/70">
+          No showcase proofs match your filter.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {filtered.map((item) => {
+            const active = item.isActive !== false;
+            return (
+              <article
+                key={item.id}
+                draggable
+                onDragStart={() => setDragId(item.id)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => {
+                  if (dragId) handleReorder(dragId, item.id);
+                  setDragId(null);
+                }}
+                className={cn(
+                  "group flex flex-col overflow-hidden rounded-xl border bg-surface transition-all hover:shadow-lg",
+                  dragId === item.id && "opacity-60 ring-2 ring-brand",
+                  item.isPinned
+                    ? "border-brand-accent/60"
+                    : "border-border-subtle",
+                  !active && "opacity-70"
+                )}
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                  <Image
+                    src={item.image}
+                    alt={item.title}
+                    fill
+                    unoptimized={item.image.startsWith("data:")}
+                    sizes="(max-width: 768px) 100vw, 33vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+
+                  <span
+                    title="Drag to reorder"
+                    className="absolute top-2.5 left-2.5 inline-flex h-8 w-8 cursor-grab items-center justify-center rounded-md bg-white/90 text-heading shadow-xs"
+                  >
+                    <GripVertical className="h-4 w-4" />
+                  </span>
+
+                  {/* Hover Details Overlay */}
+                  <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-surface-navy/95 via-surface-navy/70 to-transparent p-4 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                    <p className="text-[11px] font-bold text-brand-cyan uppercase">
+                      {item.dimensions}
+                    </p>
+                    <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-slate-100">
+                      {item.description}
+                    </p>
+                    {item.tags && item.tags.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {item.tags.slice(0, 3).map((t) => (
+                          <span
+                            key={t}
+                            className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold"
+                          >
+                            #{t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-1 flex-col justify-between p-4">
+                  <div>
+                    <span className="text-[11px] font-bold text-brand uppercase">
+                      {item.category}
+                    </span>
+                    <h3 className="mt-1 font-display text-base font-bold text-heading">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-body/70">
+                      {item.finishSpec}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void persistList(
+                            items.map((x) =>
+                              x.id === item.id
+                                ? { ...x, isPinned: !x.isPinned }
+                                : x
+                            ),
+                            item.isPinned ? "Unpinned." : "Pinned to top."
+                          )
+                        }
+                        title={item.isPinned ? "Unpin" : "Pin to top"}
+                        className={cn(
+                          "inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors",
+                          item.isPinned
+                            ? "border-brand-accent bg-brand-accent text-white"
+                            : "border-border-subtle bg-surface-subtle text-slate-500 hover:text-heading"
+                        )}
+                      >
+                        <Pin className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void persistList(
+                            items.map((x) =>
+                              x.id === item.id
+                                ? { ...x, isActive: !active }
+                                : x
+                            ),
+                            active ? "Hidden from public." : "Published."
+                          )
+                        }
+                        title={active ? "Hide" : "Show"}
+                        className={cn(
+                          "inline-flex h-8 w-8 items-center justify-center rounded-md border transition-colors",
+                          active
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-slate-200 bg-slate-100 text-slate-500"
+                        )}
+                      >
+                        {active ? (
+                          <Eye className="h-3.5 w-3.5" />
+                        ) : (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStepMove(item.id, -1)}
+                        aria-label={`Move ${item.title} earlier`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-surface-subtle text-heading hover:border-brand"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStepMove(item.id, 1)}
+                        aria-label={`Move ${item.title} later`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border-subtle bg-surface-subtle text-heading hover:border-brand"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/admin/showcase/${encodeURIComponent(item.id)}`}
+                        className="inline-flex min-h-[34px] items-center rounded-md bg-surface-subtle px-3 text-xs font-semibold text-heading hover:bg-brand hover:text-white"
+                      >
+                        Edit
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(item)}
+                        aria-label={`Delete ${item.title}`}
+                        className="inline-flex min-h-[34px] items-center rounded-md px-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          void persistList(
+            items.filter((x) => x.id !== deleteTarget.id),
+            "Showcase proof removed."
+          ).then(() => setDeleteTarget(null));
+        }}
+        title="Delete Showcase Proof?"
+        description={`Are you sure you want to delete "${deleteTarget?.title ?? "this proof"}"? This action cannot be undone.`}
+        confirmLabel="Delete Proof"
+        variant="danger"
+        loading={saveMutation.isPending}
+      />
+    </AdminShell>
+  );
+}
