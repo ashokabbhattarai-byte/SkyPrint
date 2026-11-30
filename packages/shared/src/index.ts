@@ -138,6 +138,16 @@ export interface AdminAccountSummary {
   createdAt: string;
 }
 
+export interface MediaUploadResult {
+  url: string;
+  path: string;
+  width: number;
+  height: number;
+  sizeBytes: number;
+  originalSizeBytes: number;
+  savingsPercent: number;
+}
+
 export interface PublicBootstrapData {
   services: ServiceCategory[];
   portfolio: PortfolioItem[];

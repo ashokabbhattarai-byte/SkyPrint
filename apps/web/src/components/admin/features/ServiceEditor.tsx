@@ -1,10 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Pin, Star } from "lucide-react";
+import {
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Move,
+  Pin,
+  RotateCcw,
+  Star,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { ServiceCategory } from "@/types";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -17,6 +24,8 @@ import {
   useAdminServicesQuery,
   useSaveServicesMutation,
 } from "@/hooks/queries/useAdminData";
+import { cmsService } from "@/services/cms.service";
+import { cropFramedWebP } from "@/lib/imageFraming";
 import { cn } from "@/lib/utils";
 
 interface ServiceEditorProps {
@@ -45,7 +54,7 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
           title: "",
           tagline: "",
           description: "",
-          image: "/images/studio-press.webp",
+          image: "",
           accent: "blue",
           layoutVariant: "wide",
           items: [],
@@ -63,6 +72,17 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
   const [tagsText, setTagsText] = useState<string | null>(isNew ? "" : null);
   const [actionError, setActionError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [zoom, setZoom] = useState(1);
+  const [panX, setPanX] = useState(50);
+  const [panY, setPanY] = useState(50);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
 
   const current: ServiceCategory | null = draft ?? existing;
   const currentItemsText =
@@ -84,29 +104,54 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const hasCustomFraming = zoom !== 1 || panX !== 50 || panY !== 50;
+
   const handleSaveRequest = (e: React.FormEvent) => {
     e.preventDefault();
     if (!current) return;
     setActionError("");
+    if (!current.image.trim()) {
+      setActionError("Please upload or paste a cover photo before saving.");
+      toast.error("Please upload or paste a cover photo before saving.");
+      return;
+    }
     setConfirmOpen(true);
   };
 
   const executeSave = async () => {
     if (!current) return;
     setActionError("");
-
-    const nextItem: ServiceCategory = {
-      ...current,
-      items: parsedItems,
-      tags: parsedTags,
-    };
-
-    const exists = services.some((s) => s.id === nextItem.id);
-    const nextList = exists
-      ? services.map((s) => (s.id === nextItem.id ? nextItem : s))
-      : [...services, nextItem];
+    setSubmitting(true);
 
     try {
+      let imageToUpload = current.image;
+      if (hasCustomFraming) {
+        imageToUpload = await cropFramedWebP(
+          current.image,
+          "16/10",
+          zoom,
+          panX,
+          panY
+        );
+      }
+
+      const finalImageUrl = await cmsService.uploadPendingImageIfNeeded(
+        imageToUpload,
+        "services"
+      );
+
+      const nextItem: ServiceCategory = {
+        ...current,
+        image: finalImageUrl,
+        items: parsedItems,
+        tags: parsedTags,
+      };
+
+      const exists = services.some((s) => s.id === nextItem.id);
+      const nextList = exists
+        ? services.map((s) => (s.id === nextItem.id ? nextItem : s))
+        : [...services, nextItem];
+
       await saveMutation.mutateAsync(nextList);
       setConfirmOpen(false);
       toast.success(isNew ? "Service created." : "Service updated.");
@@ -117,6 +162,8 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
         err instanceof Error ? err.message : "Failed to save service.";
       setActionError(errMsg);
       toast.error(errMsg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -125,8 +172,12 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
 
   return (
     <AdminShell
-      title={isNew ? "Add New Service" : `Edit Service${current?.title ? `: ${current.title}` : ""}`}
-      subtitle="Fill in the service details on the left, adjust the cover photo, and check the live preview on the right."
+      title={
+        isNew
+          ? "Add New Service"
+          : `Edit Service${current?.title ? `: ${current.title}` : ""}`
+      }
+      subtitle="Upload a cover photo, drag the preview to position it, and save."
       actions={
         <Link
           href="/admin/services"
@@ -158,22 +209,33 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
           onSubmit={handleSaveRequest}
           className="grid grid-cols-1 gap-6 xl:grid-cols-12"
         >
-          {/* Left Column: Structured Form */}
+          {/* Left Column: Clean 2-Step Form */}
           <div className="space-y-5 xl:col-span-7">
-            <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs space-y-4">
+            <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs">
+              <ImageUploadField
+                label="Upload Service Cover Photo"
+                allowAdjust={false}
+                value={current.image}
+                onChange={(image) => {
+                  updateCurrent({ image });
+                  setZoom(1);
+                  setPanX(50);
+                  setPanY(50);
+                }}
+              />
+            </section>
+
+            <section className="space-y-4 rounded-xl border border-border-subtle bg-surface p-5 shadow-xs">
               <div>
                 <h2 className="font-display text-base font-bold text-heading">
-                  1. Basic Information
+                  Service Details &amp; Visibility
                 </h2>
-                <p className="text-xs text-body/70">
-                  Name and short summary shown to customers on the Services page.
-                </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-heading">
-                    Display Number
+                    Number
                   </label>
                   <input
                     type="text"
@@ -213,65 +275,38 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-heading">
-                  Full Description
+                  Description
                 </label>
                 <textarea
-                  rows={3}
+                  rows={2}
                   value={current.description}
                   onChange={(e) =>
                     updateCurrent({ description: e.target.value })
                   }
-                  placeholder="Describe the materials, print quality, and turnaround customers can expect."
+                  placeholder="Optional materials, print quality, and turnaround details."
                   className="w-full rounded-md border border-border-subtle bg-surface-subtle px-3 py-2 text-base text-body sm:text-sm"
                 />
-              </div>
-            </section>
-
-            <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs space-y-3">
-              <div>
-                <h2 className="font-display text-base font-bold text-heading">
-                  2. Cover Photo &amp; Image Adjustment
-                </h2>
-                <p className="text-xs text-body/70">
-                  Upload a photo, choose a studio preset, or open &ldquo;Adjust &amp; Crop Image&rdquo; to zoom, pan, rotate, and tune brightness/contrast.
-                </p>
-              </div>
-              <ImageUploadField
-                label="Service Cover Photo"
-                value={current.image}
-                onChange={(image) => updateCurrent({ image })}
-              />
-            </section>
-
-            <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs space-y-4">
-              <div>
-                <h2 className="font-display text-base font-bold text-heading">
-                  3. Products Included &amp; Search Tags
-                </h2>
-                <p className="text-xs text-body/70">
-                  Separate items with commas so each one appears as a clean pill badge.
-                </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-heading">
-                    Products / Deliverables
+                    Products Included (comma-separated)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={currentItemsText}
                     onChange={(e) => setItemsText(e.target.value)}
-                    placeholder="Visiting Cards, Letterheads, Brochures, Flyers"
+                    placeholder="Visiting Cards, Letterheads, Brochures"
                     className="w-full rounded-md border border-border-subtle bg-surface-subtle px-3 py-2 text-base text-body sm:text-sm"
                   />
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-heading">
-                    Search Tags
+                    Search Tags (comma-separated)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={currentTagsText}
                     onChange={(e) => setTagsText(e.target.value)}
                     placeholder="offset, digital, urgent, birtamode"
@@ -279,16 +314,8 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
                   />
                 </div>
               </div>
-            </section>
 
-            <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs space-y-4">
-              <div>
-                <h2 className="font-display text-base font-bold text-heading">
-                  4. Visibility &amp; Placement
-                </h2>
-              </div>
-
-              <div className="flex flex-wrap gap-5">
+              <div className="flex flex-wrap gap-5 pt-1">
                 <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-heading">
                   <input
                     type="checkbox"
@@ -327,21 +354,21 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
               </div>
 
               <AdminFormActions
-                saving={saveMutation.isPending}
+                saving={submitting || saveMutation.isPending}
                 saveLabel={isNew ? "Create Service" : "Save Changes"}
                 onCancel={() => router.push("/admin/services")}
               />
             </section>
           </div>
 
-          {/* Right Column: Live Card Preview */}
+          {/* Right Column: Instagram-style Drag-to-Position Live Preview */}
           <aside className="xl:col-span-5">
             <div className="space-y-3 xl:sticky xl:top-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold tracking-wider text-heading uppercase">
-                  Live Card Preview
+                  Live Preview
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-body/70 border border-border-subtle">
+                <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-body/70">
                   {current.isActive !== false ? (
                     <>
                       <Eye className="h-3 w-3 text-emerald-600" />
@@ -356,6 +383,43 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
                 </span>
               </div>
 
+              {current.image && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs">
+                  <span className="text-[11px] font-medium text-body/70">
+                    Drag image to adjust framing
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-body/70">
+                      Zoom
+                    </span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.4}
+                      step={0.05}
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      className="w-24 accent-brand"
+                      aria-label="Zoom preview"
+                    />
+                    {hasCustomFraming && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setZoom(1);
+                          setPanX(50);
+                          setPanY(50);
+                        }}
+                        title="Reset position"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle text-heading hover:bg-surface-subtle"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <article
                 className={cn(
                   "overflow-hidden rounded-xl border bg-surface p-5 shadow-sm",
@@ -365,19 +429,65 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
                   current.isActive === false && "opacity-75"
                 )}
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg border border-border-subtle bg-slate-100">
+                <div
+                  onPointerDown={(e) => {
+                    if (!current.image) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    dragStartRef.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      panX,
+                      panY,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    const start = dragStartRef.current;
+                    if (!start) return;
+                    const dx = e.clientX - start.x;
+                    const dy = e.clientY - start.y;
+                    setPanX(
+                      Math.max(0, Math.min(100, start.panX - dx * 0.25))
+                    );
+                    setPanY(
+                      Math.max(0, Math.min(100, start.panY - dy * 0.25))
+                    );
+                  }}
+                  onPointerUp={() => {
+                    dragStartRef.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    dragStartRef.current = null;
+                  }}
+                  className={cn(
+                    "relative aspect-[16/10] w-full select-none overflow-hidden rounded-lg border border-border-subtle bg-slate-100 touch-none",
+                    current.image && "cursor-grab active:cursor-grabbing"
+                  )}
+                >
                   {current.image ? (
-                    <Image
-                      src={current.image}
-                      alt={current.title || "Service preview"}
-                      fill
-                      unoptimized={current.image.startsWith("data:")}
-                      sizes="(max-width: 1280px) 100vw, 480px"
-                      className="object-cover"
-                    />
-                  ) : null}
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={current.image}
+                        alt={current.title || "Service preview"}
+                        draggable={false}
+                        style={{
+                          objectPosition: `${panX}% ${panY}%`,
+                          transform: `scale(${zoom})`,
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs">
+                        <Move className="h-3 w-3" />
+                        <span>Drag to reposition</span>
+                      </span>
+                    </>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-xs text-body/50">
+                      Upload a photo on the left to preview
+                    </div>
+                  )}
 
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
                     <span className="rounded bg-surface-navy/85 px-2 py-0.5 font-display text-xs font-extrabold text-white">
                       {current.number || "01"}
                     </span>
@@ -398,13 +508,16 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
                   <h3 className="font-display text-xl font-bold text-heading">
                     {current.title || "Service Title"}
                   </h3>
-                  <p className="mt-1 text-xs font-semibold text-brand">
-                    {current.tagline || "Short service tagline appears here"}
-                  </p>
-                  <p className="mt-2.5 text-sm leading-relaxed text-body/80">
-                    {current.description ||
-                      "Your full service description will appear here for customers."}
-                  </p>
+                  {current.tagline && (
+                    <p className="mt-1 text-xs font-semibold text-brand">
+                      {current.tagline}
+                    </p>
+                  )}
+                  {current.description && (
+                    <p className="mt-2.5 text-sm leading-relaxed text-body/80">
+                      {current.description}
+                    </p>
+                  )}
 
                   {parsedItems.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
@@ -449,7 +562,7 @@ export function ServiceEditor({ serviceId }: ServiceEditorProps) {
             : `Update "${current?.title || "this service"}" in PostgreSQL?`
         }
         confirmLabel={isNew ? "Create Service" : "Save Changes"}
-        loading={saveMutation.isPending}
+        loading={submitting || saveMutation.isPending}
       />
     </AdminShell>
   );

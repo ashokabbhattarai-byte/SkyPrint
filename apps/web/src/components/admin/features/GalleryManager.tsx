@@ -188,7 +188,7 @@ export function GalleryManager() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {visibleItems.map((item) => {
+          {visibleItems.map((item, idx) => {
             const active = item.isActive !== false;
             return (
               <article
@@ -214,6 +214,7 @@ export function GalleryManager() {
                     src={item.image}
                     alt={item.title}
                     fill
+                    loading={idx < 3 ? "eager" : "lazy"}
                     unoptimized={item.image.startsWith("data:")}
                     sizes="(max-width: 768px) 100vw, 33vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-105"

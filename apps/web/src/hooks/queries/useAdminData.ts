@@ -164,10 +164,11 @@ export function useSaveSettingsMutation() {
 }
 
 /* ---------------- Team Users ---------------- */
-export function useAdminUsersQuery() {
+export function useAdminUsersQuery(enabled = true) {
   return useQuery({
     queryKey: cmsKeys.users(),
     queryFn: () => cmsService.getTeamUsers(),
+    enabled,
   });
 }
 

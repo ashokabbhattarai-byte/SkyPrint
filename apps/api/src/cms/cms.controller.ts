@@ -74,7 +74,7 @@ export class CmsController {
 
   /* ---------------- Aggregated Public Bootstrap ---------------- */
   @Get("public/home")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getPublicBootstrap() {
     return this.cms.getPublicBootstrap();
   }
@@ -105,7 +105,7 @@ export class CmsController {
 
   /* ---------------- Services ---------------- */
   @Get("services")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getServices(@Query("activeOnly") activeOnly?: string) {
     return this.cms.getServices(activeOnly === "true");
   }
@@ -118,7 +118,7 @@ export class CmsController {
 
   /* ---------------- Portfolio / Showcase ---------------- */
   @Get("portfolio")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getPortfolio(@Query("activeOnly") activeOnly?: string) {
     return this.cms.getPortfolio(activeOnly === "true");
   }
@@ -131,13 +131,13 @@ export class CmsController {
 
   /* ---------------- Gallery ---------------- */
   @Get("gallery")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getGallery(@Query("activeOnly") activeOnly?: string) {
     return this.cms.getGallery(activeOnly === "true");
   }
 
   @Get("gallery/paginated")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getGalleryPaginated(
     @Query("activeOnly") activeOnly?: string,
     @Query("category") category?: string,
@@ -164,7 +164,7 @@ export class CmsController {
 
   /* ---------------- Site Settings ---------------- */
   @Get("settings")
-  @Header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300")
+  @Header("Cache-Control", "public, max-age=0, must-revalidate")
   getSettings() {
     return this.cms.getSettings();
   }

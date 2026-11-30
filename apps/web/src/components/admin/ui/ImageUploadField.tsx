@@ -20,7 +20,7 @@ interface ImageUploadFieldProps {
   allowAdjust?: boolean;
 }
 
-async function compressImageToWebP(file: File): Promise<string> {
+async function compressFileToWebPDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("Failed to read file."));
@@ -28,7 +28,7 @@ async function compressImageToWebP(file: File): Promise<string> {
       const img = new window.Image();
       img.onerror = () => reject(new Error("Invalid image file."));
       img.onload = () => {
-        const maxDim = 1200;
+        const maxDim = 1600;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const width = Math.round(img.width * scale);
         const height = Math.round(img.height * scale);
@@ -39,7 +39,7 @@ async function compressImageToWebP(file: File): Promise<string> {
         const ctx = canvas.getContext("2d");
         if (!ctx) return reject(new Error("Canvas unavailable."));
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL("image/webp", 0.84));
+        resolve(canvas.toDataURL("image/webp", 0.88));
       };
       img.src = String(reader.result);
     };
@@ -47,7 +47,7 @@ async function compressImageToWebP(file: File): Promise<string> {
   });
 }
 
-async function renderAdjustedWebP(
+async function renderAdjustedWebPDataUrl(
   src: string,
   opts: {
     zoom: number;
@@ -65,8 +65,8 @@ async function renderAdjustedWebP(
     }
     img.onerror = () => reject(new Error("Unable to load image for adjustment."));
     img.onload = () => {
-      const outW = 1200;
-      const outH = 750;
+      const outW = 1440;
+      const outH = 900;
       const canvas = document.createElement("canvas");
       canvas.width = outW;
       canvas.height = outH;
@@ -100,7 +100,7 @@ async function renderAdjustedWebP(
       ctx.restore();
 
       try {
-        resolve(canvas.toDataURL("image/webp", 0.86));
+        resolve(canvas.toDataURL("image/webp", 0.88));
       } catch {
         reject(
           new Error(
@@ -148,9 +148,14 @@ export function ImageUploadField({
     setProcessing(true);
     setAdjustError("");
     try {
-      const webpDataUrl = await compressImageToWebP(file);
-      onChange(webpDataUrl);
+      const dataUrl = await compressFileToWebPDataUrl(file);
+      onChange(dataUrl);
       resetAdjustments();
+      toast.success("Photo ready for preview. Click Save / Add to upload.");
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to process image."
+      );
     } finally {
       setProcessing(false);
     }
@@ -161,7 +166,7 @@ export function ImageUploadField({
     setProcessing(true);
     setAdjustError("");
     try {
-      const adjusted = await renderAdjustedWebP(value, {
+      const dataUrl = await renderAdjustedWebPDataUrl(value, {
         zoom,
         panX,
         panY,
@@ -169,10 +174,10 @@ export function ImageUploadField({
         brightness,
         contrast,
       });
-      onChange(adjusted);
+      onChange(dataUrl);
       resetAdjustments();
       setAdjustOpen(false);
-      toast.success("Image crop & tone applied.");
+      toast.success("Crop & tone applied to preview.");
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Could not apply adjustments.";
@@ -212,7 +217,6 @@ export function ImageUploadField({
         </div>
       </div>
 
-      {/* Large Drag-and-Drop Zone */}
       <div
         role="button"
         tabIndex={0}
@@ -233,29 +237,54 @@ export function ImageUploadField({
           setDragging(false);
           void handleFile(e.dataTransfer.files?.[0]);
         }}
-        className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
+        className={`relative flex min-h-[196px] cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-xl border-2 border-dashed text-center transition-colors ${
           dragging
             ? "border-brand bg-brand/8"
             : "border-slate-300 bg-surface-subtle hover:border-brand/60 hover:bg-surface"
         }`}
       >
-        <div className="grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand">
-          <UploadCloud className="h-6 w-6" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-heading">
-            {processing
-              ? "Optimizing image to WebP..."
-              : "Drag & drop your photo here, or click to browse"}
-          </p>
-          <p className="text-xs text-body/65">
-            Supports JPG, PNG, and WebP. Automatically resized and optimized for fast loading.
-          </p>
-        </div>
-        <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-brand-action px-4 py-1.5 text-xs font-semibold text-white shadow-xs">
-          <ImagePlus className="h-3.5 w-3.5" />
-          <span>{value ? "Replace Image" : "Select Image"}</span>
-        </span>
+        {value ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={value}
+              alt="Selected preview"
+              className="h-52 w-full object-cover"
+            />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/45 p-4 text-white opacity-0 transition-opacity hover:opacity-100">
+              <UploadCloud className="h-6 w-6" />
+              <p className="text-xs font-semibold">
+                {processing
+                  ? "Preparing WebP preview..."
+                  : "Drop a new photo or click to replace"}
+              </p>
+              <span className="inline-flex min-h-[34px] items-center gap-1.5 rounded-md bg-brand-action px-3.5 py-1 text-xs font-semibold text-white shadow-xs">
+                <ImagePlus className="h-3.5 w-3.5" />
+                <span>Replace Image</span>
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-8">
+            <div className="grid h-12 w-12 place-items-center rounded-full bg-brand/10 text-brand">
+              <UploadCloud className="h-6 w-6" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-heading">
+                {processing
+                  ? "Preparing WebP preview..."
+                  : "Drag & drop your photo here, or click to browse"}
+              </p>
+              <p className="text-xs text-body/65">
+                Supports JPG, PNG, WebP, and AVIF. Uploaded to Supabase Storage when you save.
+              </p>
+            </div>
+            <span className="inline-flex min-h-[38px] items-center gap-1.5 rounded-md bg-brand-action px-4 py-1.5 text-xs font-semibold text-white shadow-xs">
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>Select Image</span>
+            </span>
+          </div>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -265,12 +294,11 @@ export function ImageUploadField({
         />
       </div>
 
-      {/* Status bar when an image is selected */}
       {value && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle bg-surface-subtle px-3.5 py-2 text-xs">
           <span className="truncate font-medium text-heading">
             {value.startsWith("data:")
-              ? "Uploaded photo ready (optimized WebP)"
+              ? "Photo staged for upload (uploads to Supabase on Save)"
               : value}
           </span>
           <button
@@ -284,7 +312,6 @@ export function ImageUploadField({
         </div>
       )}
 
-      {/* Optional URL input */}
       {showUrlInput && (
         <input
           type="text"
@@ -295,7 +322,6 @@ export function ImageUploadField({
         />
       )}
 
-      {/* Interactive Image Crop & Tone Adjuster */}
       {allowAdjust && adjustOpen && value && (
         <div className="space-y-4 rounded-xl border border-brand/25 bg-surface-subtle p-4">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[240px_1fr]">

@@ -13,7 +13,7 @@ import { SERVICES } from "@/data/services";
 import { cmsService } from "@/services/cms.service";
 import { cmsKeys } from "./queryKeys";
 
-const PUBLIC_STALE_TIME = 5 * 60 * 1000;
+const PUBLIC_STALE_TIME = 0;
 
 const FALLBACK_HOME: PublicBootstrapData = {
   services: SERVICES,

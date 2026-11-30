@@ -4,6 +4,7 @@ import type {
   Enquiry,
   EnquiryStatus,
   GalleryItem,
+  MediaUploadResult,
   PaginatedGalleryResponse,
   PortfolioItem,
   PublicBootstrapData,
@@ -174,5 +175,63 @@ export const cmsService = {
       `/api/auth/users/${encodeURIComponent(id)}`,
       { method: "DELETE" }
     );
+  },
+
+  /* ---------------- Media Storage ---------------- */
+  async uploadImage(
+    file: File | Blob,
+    folder: "gallery" | "services" | "showcase" | "general" = "general"
+  ): Promise<MediaUploadResult> {
+    const formData = new FormData();
+    formData.append(
+      "file",
+      file,
+      file instanceof File ? file.name : "upload.webp"
+    );
+
+    const res = await fetch(
+      `/api/media/upload?folder=${encodeURIComponent(folder)}`,
+      {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      }
+    );
+
+    if (!res.ok) {
+      let message = `Upload failed (${res.status})`;
+      try {
+        const body = (await res.json()) as { message?: string | string[] };
+        if (Array.isArray(body.message)) message = body.message.join(", ");
+        else if (body.message) message = body.message;
+      } catch {
+        // ignore JSON parse errors
+      }
+      const err = new Error(message) as Error & { status?: number };
+      err.status = res.status;
+      throw err;
+    }
+
+    return (await res.json()) as MediaUploadResult;
+  },
+
+  deleteMedia(url: string): Promise<{ ok: true }> {
+    return requestJson<{ ok: true }>("/api/media", {
+      method: "DELETE",
+      body: JSON.stringify({ url }),
+    });
+  },
+
+  async uploadPendingImageIfNeeded(
+    imageValue: string,
+    folder: "gallery" | "services" | "showcase" | "general" = "general"
+  ): Promise<string> {
+    if (!imageValue.startsWith("data:image/")) {
+      return imageValue;
+    }
+    const res = await fetch(imageValue);
+    const blob = await res.blob();
+    const uploaded = await this.uploadImage(blob, folder);
+    return uploaded.url;
   },
 };

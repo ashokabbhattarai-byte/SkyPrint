@@ -1,10 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Maximize2, Pin } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Maximize2, Move, Pin, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import type { GalleryItem } from "@/types";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -17,6 +16,8 @@ import {
   useAdminGalleryQuery,
   useSaveGalleryMutation,
 } from "@/hooks/queries/useAdminData";
+import { cmsService } from "@/services/cms.service";
+import { cropFramedWebP } from "@/lib/imageFraming";
 import { cn } from "@/lib/utils";
 
 const SUGGESTED_CATEGORIES = [
@@ -63,6 +64,20 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
   const [tagsText, setTagsText] = useState<string | null>(isNew ? "" : null);
   const [actionError, setActionError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [previewRatio, setPreviewRatio] = useState<"16/10" | "4/3" | "1/1">(
+    "4/3"
+  );
+  const [zoom, setZoom] = useState(1);
+  const [panX, setPanX] = useState(50);
+  const [panY, setPanY] = useState(50);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
 
   const current: GalleryItem | null = draft ?? existing;
   const currentTagsText =
@@ -77,6 +92,8 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+
+  const hasCustomFraming = zoom !== 1 || panX !== 50 || panY !== 50;
 
   const handleSaveRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,22 +112,40 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
   const executeSave = async () => {
     if (!current) return;
     setActionError("");
-
-    const nextItem: GalleryItem = {
-      ...current,
-      title: current.title.trim(),
-      category: current.category.trim() || "General",
-      caption: current.caption.trim(),
-      spec: current.spec?.trim() || undefined,
-      tags: parsedTags,
-    };
-
-    const exists = items.some((i) => i.id === nextItem.id);
-    const nextList = exists
-      ? items.map((i) => (i.id === nextItem.id ? nextItem : i))
-      : [nextItem, ...items];
+    setSubmitting(true);
 
     try {
+      let imageToUpload = current.image;
+      if (hasCustomFraming) {
+        imageToUpload = await cropFramedWebP(
+          current.image,
+          previewRatio,
+          zoom,
+          panX,
+          panY
+        );
+      }
+
+      const finalImageUrl = await cmsService.uploadPendingImageIfNeeded(
+        imageToUpload,
+        "gallery"
+      );
+
+      const nextItem: GalleryItem = {
+        ...current,
+        image: finalImageUrl,
+        title: current.title.trim(),
+        category: current.category.trim() || "General",
+        caption: current.caption.trim(),
+        spec: current.spec?.trim() || undefined,
+        tags: parsedTags,
+      };
+
+      const exists = items.some((i) => i.id === nextItem.id);
+      const nextList = exists
+        ? items.map((i) => (i.id === nextItem.id ? nextItem : i))
+        : [nextItem, ...items];
+
       await saveMutation.mutateAsync(nextList);
       setConfirmOpen(false);
       toast.success(
@@ -123,6 +158,8 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
         err instanceof Error ? err.message : "Failed to save gallery photo.";
       setActionError(errMsg);
       toast.error(errMsg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -136,7 +173,7 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
           ? "Add Gallery Photo"
           : `Edit Photo${current?.title ? `: ${current.title}` : ""}`
       }
-      subtitle="Drop a photo, optionally add details, and check the live preview."
+      subtitle="Drop a photo, drag the preview to position it like Instagram, and save."
       actions={
         <Link
           href="/admin/gallery"
@@ -173,8 +210,14 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
             <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-xs">
               <ImageUploadField
                 label="Upload Photo"
+                allowAdjust={false}
                 value={current.image}
-                onChange={(image) => updateCurrent({ image })}
+                onChange={(image) => {
+                  updateCurrent({ image });
+                  setZoom(1);
+                  setPanX(50);
+                  setPanY(50);
+                }}
               />
             </section>
 
@@ -218,11 +261,7 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
                     }
                     onChange={(e) => {
                       const val = e.target.value;
-                      if (val === "Other") {
-                        updateCurrent({ category: "Other" });
-                      } else {
-                        updateCurrent({ category: val });
-                      }
+                      updateCurrent({ category: val });
                     }}
                     className="min-h-[44px] w-full rounded-md border border-border-subtle bg-surface-subtle px-3 py-2 text-base text-body sm:text-sm"
                   >
@@ -295,11 +334,11 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
                   <input
                     type="checkbox"
                     checked={current.aspect === "wide"}
-                    onChange={(e) =>
-                      updateCurrent({
-                        aspect: e.target.checked ? "wide" : "standard",
-                      })
-                    }
+                    onChange={(e) => {
+                      const wide = e.target.checked;
+                      updateCurrent({ aspect: wide ? "wide" : "standard" });
+                      setPreviewRatio(wide ? "16/10" : "4/3");
+                    }}
                     className="h-4 w-4 rounded accent-brand"
                   />
                   <span>Wide Tile (Span 2 Columns)</span>
@@ -329,19 +368,19 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
               </div>
 
               <AdminFormActions
-                saving={saveMutation.isPending}
+                saving={submitting || saveMutation.isPending}
                 saveLabel={isNew ? "Add Photo" : "Save Changes"}
                 onCancel={() => router.push("/admin/gallery")}
               />
             </section>
           </div>
 
-          {/* Right Column: Live Card Preview */}
+          {/* Right Column: Instagram-style Drag-to-Position Live Preview */}
           <aside className="xl:col-span-5">
             <div className="space-y-3 xl:sticky xl:top-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold tracking-wider text-heading uppercase">
-                  Live Card Preview
+                  Live Preview
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-body/70">
                   {current.isActive !== false ? (
@@ -358,6 +397,68 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
                 </span>
               </div>
 
+              {/* Simple Proportion + Zoom Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface px-3 py-2 text-xs">
+                <div className="flex items-center gap-1">
+                  {(
+                    [
+                      { label: "4:3", ratio: "4/3" as const, aspect: "standard" as const },
+                      { label: "16:10 Wide", ratio: "16/10" as const, aspect: "wide" as const },
+                      { label: "1:1", ratio: "1/1" as const, aspect: "standard" as const },
+                    ]
+                  ).map((opt) => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        setPreviewRatio(opt.ratio);
+                        updateCurrent({ aspect: opt.aspect });
+                      }}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 font-semibold transition-colors",
+                        previewRatio === opt.ratio
+                          ? "bg-brand-action text-white"
+                          : "text-body/75 hover:bg-surface-subtle hover:text-heading"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {current.image && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-body/70">
+                      Zoom
+                    </span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.4}
+                      step={0.05}
+                      value={zoom}
+                      onChange={(e) => setZoom(Number(e.target.value))}
+                      className="w-24 accent-brand"
+                      aria-label="Zoom preview"
+                    />
+                    {hasCustomFraming && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setZoom(1);
+                          setPanX(50);
+                          setPanY(50);
+                        }}
+                        title="Reset position"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border-subtle text-heading hover:bg-surface-subtle"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <article
                 className={cn(
                   "overflow-hidden rounded-xl border bg-surface shadow-sm",
@@ -367,23 +468,70 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
                   current.isActive === false && "opacity-75"
                 )}
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+                <div
+                  onPointerDown={(e) => {
+                    if (!current.image) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    dragStartRef.current = {
+                      x: e.clientX,
+                      y: e.clientY,
+                      panX,
+                      panY,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    const start = dragStartRef.current;
+                    if (!start) return;
+                    const dx = e.clientX - start.x;
+                    const dy = e.clientY - start.y;
+                    setPanX(
+                      Math.max(0, Math.min(100, start.panX - dx * 0.25))
+                    );
+                    setPanY(
+                      Math.max(0, Math.min(100, start.panY - dy * 0.25))
+                    );
+                  }}
+                  onPointerUp={() => {
+                    dragStartRef.current = null;
+                  }}
+                  onPointerCancel={() => {
+                    dragStartRef.current = null;
+                  }}
+                  className={cn(
+                    "relative w-full select-none overflow-hidden bg-slate-100 touch-none",
+                    current.image && "cursor-grab active:cursor-grabbing",
+                    previewRatio === "4/3"
+                      ? "aspect-[4/3]"
+                      : previewRatio === "1/1"
+                        ? "aspect-square"
+                        : "aspect-[16/10]"
+                  )}
+                >
                   {current.image ? (
-                    <Image
-                      src={current.image}
-                      alt={current.title || "Gallery preview"}
-                      fill
-                      unoptimized={current.image.startsWith("data:")}
-                      sizes="(max-width: 1280px) 100vw, 480px"
-                      className="object-cover"
-                    />
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={current.image}
+                        alt={current.title || "Gallery preview"}
+                        draggable={false}
+                        style={{
+                          objectPosition: `${panX}% ${panY}%`,
+                          transform: `scale(${zoom})`,
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                      <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full bg-slate-950/65 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-xs">
+                        <Move className="h-3 w-3" />
+                        <span>Drag to reposition</span>
+                      </span>
+                    </>
                   ) : (
                     <div className="flex h-full items-center justify-center text-xs text-body/50">
                       Upload a photo on the left to preview
                     </div>
                   )}
 
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
                     {current.isPinned && (
                       <span className="inline-flex items-center gap-1 rounded bg-brand-accent px-2 py-0.5 text-[10px] font-bold text-white uppercase">
                         <Pin className="h-2.5 w-2.5" /> Pinned
@@ -455,7 +603,7 @@ export function GalleryEditor({ photoId }: GalleryEditorProps) {
             : `Save updates to "${current?.title || "this photo"}"?`
         }
         confirmLabel={isNew ? "Add Photo" : "Save Changes"}
-        loading={saveMutation.isPending}
+        loading={submitting || saveMutation.isPending}
       />
     </AdminShell>
   );

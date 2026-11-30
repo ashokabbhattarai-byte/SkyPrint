@@ -260,6 +260,7 @@ export function GallerySection({
                         src={item.image}
                         alt={item.title}
                         fill
+                        loading={idx < 3 ? "eager" : "lazy"}
                         unoptimized={item.image.startsWith("data:")}
                         sizes={
                           isWide

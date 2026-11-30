@@ -84,7 +84,7 @@ export function PortfolioSection({
           className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
         >
           <AnimatePresence mode="popLayout">
-            {filtered.map((item) => (
+            {filtered.map((item, idx) => (
               <motion.article
                 key={item.id}
                 layout
@@ -100,6 +100,7 @@ export function PortfolioSection({
                     src={item.image}
                     alt={item.title}
                     fill
+                    loading={idx < 3 ? "eager" : "lazy"}
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                   />
