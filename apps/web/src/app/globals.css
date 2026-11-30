@@ -314,3 +314,66 @@ h3,
   will-change: transform, opacity;
 }
 
+/* ------------------------------------------------------------------ */
+/* Top Services premium motion (TopServicesPreview.tsx)                */
+/* ------------------------------------------------------------------ */
+
+/* Hide scrollbars on the mobile service tab rail */
+.scroll-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scroll-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Slow push-in on the active service image */
+@keyframes ken-burns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07);
+  }
+}
+
+.ken-burns {
+  animation: ken-burns 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Animated CMYK gradient ring around the active preview card.
+   Sits as a dedicated overlay element so it never collides with
+   .crop-marks pseudo-elements on the card itself. */
+.glow-ring {
+  padding: 1.5px;
+  background: linear-gradient(120deg, #36b9d8, #078fcb, #f7941d, #36b9d8);
+  background-size: 320% 100%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: glow-ring-flow 7s linear infinite;
+}
+
+@keyframes glow-ring-flow {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 320% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ken-burns,
+  .glow-ring {
+    animation: none !important;
+  }
+}
+
