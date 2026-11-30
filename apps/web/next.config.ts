@@ -11,8 +11,13 @@ const nextConfig: NextConfig = {
     "*.ngrok.io",
   ],
   async rewrites() {
+    // On Vercel there is no localhost API: proxy to the deployed API project.
+    // Set API_INTERNAL_URL to override (e.g. a custom API domain).
     const apiBase =
-      process.env.API_INTERNAL_URL || "http://localhost:5000/api";
+      process.env.API_INTERNAL_URL ||
+      (process.env.VERCEL
+        ? "https://sky-print-hxhz.vercel.app/api"
+        : "http://localhost:5000/api");
     return [
       {
         source: "/api/:path*",
