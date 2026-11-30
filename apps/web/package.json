@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 4000",
-    "build": "next build",
+    "build": "pnpm --filter @skyprint/shared build && next build",
     "start": "next start -p 4000",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"
